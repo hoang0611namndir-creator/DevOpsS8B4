@@ -1,0 +1,33 @@
+name: Verify Payment Service Image
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull and run container in detached mode
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          REPO_LOWER=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
+          echo "Normalized owner/repo: ${OWNER}/${REPO_LOWER}"
+
+          IMAGE="ghcr.io/${OWNER}/payment-service:1.0.0"
+          docker pull "$IMAGE"
+          docker run -d --name payment-service-verify -p 8080:8080 "$IMAGE"
+          sleep 3
+          docker ps -f "name=payment-service-verify"
